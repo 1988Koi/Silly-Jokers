@@ -91,7 +91,7 @@ SMODS.Consumable {
 
 SMODS.Sound {
     key = "fishh",
-    path = "Fishe.ogg",
+    path = "fishh.ogg",
     pitch = 1.0,
     volume = 0.5
 }
@@ -99,7 +99,7 @@ SMODS.Sound {
 SMODS.Joker{
     key = 'Minos',
     loc_txt = {
-        name = 'Minos Prime',
+        name = 'Minos',
         text = {
             'Every scored card',
             'gets gold, polychrome and red seal'
@@ -122,6 +122,43 @@ SMODS.Joker{
             scored_card:set_ability('m_gold', nil, true)
             scored_card:set_seal('Red')
             scored_card:set_edition('e_polychrome')
+
+            G.E_MANAGER:add_event(Event({
+                func = function ()
+                    scored_card:juice_up()
+                    return true
+                end
+            }))
+        end
+    end
+end
+}
+
+SMODS.Joker{
+    key = 'Sisyphus',
+    loc_txt = {
+        name = 'Sisyphus',
+        text = {
+            'Every scored card',
+            'gets glass and red seal'
+        }
+    },
+    cost = 5,
+    unlocked = true,
+    rarity = "silly_godly",
+    atlas = 'Jokers',
+    pools = { ["Joker"] = true},
+    pos = {x = 6, y = 0},
+    config = { extra = {} },
+    loc_vars = function (self, info_queue, card)
+        info_queue[#info_queue+1] = G.P_CENTERS.m_glass
+        return {}
+    end,
+    calculate = function (self, card, context)
+    if context.before and not context.blueprint then
+        for _, scored_card in ipairs(context.scoring_hand) do
+            scored_card:set_ability('m_glass', nil, true)
+            scored_card:set_seal('Red')
 
             G.E_MANAGER:add_event(Event({
                 func = function ()
@@ -494,6 +531,77 @@ SMODS.Joker{
 end
 }
 
+SMODS.Joker{
+    key = "fleshpanopticon",
+    atlas = "Jokers",
+    pos = { x = 8, y = 1},
+    unlocked = true,
+    loc_txt = {
+        name = "Flesh Panoptiocon",
+        text = {
+            "Blind size {C:red}X2{}",
+            "After beating the blind",
+            "create a {C:attention}Sisyphus{} card",
+            "and destroy this Joker"
+        }
+    },
+    rarity = 3,
+    cost = 15,
+    config = {extra = {mult = 3, triggered = false}},
+
+    loc_vars = function (self, info_queue, center)
+        info_queue[#info_queue+1] = G.P_CENTERS.j_silly_Sisyphus
+        return {vars = {3}}
+    end,
+
+    calculate = function (self, card, context)
+        if context.setting_blind and not context.blueprint then
+            local mult = card.ability.extra.mult or 3
+            G.GAME.blind.chips = G.GAME.blind.chips * mult
+            G.GAME.blind.chip_text = number_format(G.GAME.blind.chips)
+            G.HUD_blind:recalculate()
+        end
+
+        if context.end_of_round and not context.blueprint and not context.repetition and not context.individual then
+        if not card.ability.extra.triggered and not card.getting_sliced then
+            
+            card.ability.extra.triggered = true
+            card.getting_sliced = true
+            
+            G.E_MANAGER:add_event(Event({
+                func = function ()
+                    local sisyphus = create_card(
+                        "Joker",
+                        G.jokers,
+                        nil,
+                        nil,
+                        nil,
+                        nil,
+                        "j_silly_sisyphus"
+                    )
+
+                    sisyphus:add_to_deck()
+                    G.jokers:emplace(sisyphus)
+
+                    attention_text({
+                        text = 'This prison, to hold, me?',
+                        scale = 0.5,
+                        hold = 2,
+                        bg = G.C.RED,
+                        align = 'tm',
+                        major = card
+                    })
+
+                    card:start_dissolve()
+                    return true
+                    
+                end
+            }))
+        end  
+    end
+end
+}
+
 SMODS.Joker {
     key = "slavespower",
     atlas = 'Jokers',
@@ -574,9 +682,83 @@ SMODS.Joker {
 	end,
     calculate = function(self, card, context)
         if context.joker_main then
-            play_sound('fishh')
+            play_sound('silly_fishh')
         end
     end,
+}
+
+SMODS.Joker {
+    key = 'starplatinum',
+    atlas = 'Jokers',
+    pos = { x = 7, y = 1 },
+    unlocked = true,
+    rarity = 3,
+    cost = 10,
+    loc_txt = {
+        name = 'Star Platinum',
+        text = {
+            'On your {C:attention}final hand{} of the round,',
+            'gain {C:blue}+1 hand{} for this round',
+            'and receive a {C:purple}random Tarot{} card'
+        }
+    },
+    calculate = function(self, card, context)
+        if context.final_hand and not context.blueprint then
+            G.E_MANAGER:add_event(Event({
+                func = function()
+                    G.GAME.current_round.hands_left = G.GAME.current_round.hands_left + 1
+                    SMODS.add_card({ set = 'Tarot' })
+                    card:juice_up(0.3, 0.5)
+                    return true
+                end
+            }))
+            return {
+                message = 'Yare Yare!',
+                colour = G.C.BLUE
+            }
+        end
+    end
+}
+
+SMODS.Joker {
+    key = 'shrimp',
+    atlas = 'Jokers',
+    pos = {x = 7, y = 0},
+    unlocked = true,
+    rarity = 1,
+    cost = 4,
+    loc_txt = {
+        name = 'Shrimpo',
+        text = {
+            '{C:attention}...!{}',
+        }
+    },
+    config = { extra = { timer = 0, next_talk = 8 } },
+    update = function(self, card, dt)
+        card.ability.extra.timer = card.ability.extra.timer + dt
+        if card.ability.extra.timer >= card.ability.extra.next_talk then card.ability.extra.timer = 0
+            card.ability.extra.next_talk =  math.random(30, 60)
+
+            local lines = {
+                "Hey",
+                "Don't buy the fish joker, I DO NOT like that man.",
+                "My name is not a typo.",
+                "Cool shrimp fact #1: There's a lot of different shrimp species.",
+                "Cool shrimp fact #2: Shrimps are omnivorous.",
+                "Cool shrimp fact #3: XBOX LIVE",
+                "Cool shrimp fact #4: Shrimps contain a cancer-fighting mineral.",
+                "Cool shrimp fact #5: Shrimp are low in calories, but very high in protein",
+                "Cool shrimp fact #6: Some day you'll have to answer for your actions, and god, may not be so merciful.",
+            }
+
+            attention_text({
+                text = lines[math.random(#lines)],
+                scale = 0.5,
+                hold = 10,
+                major = card
+            })
+        end
+    end
 }
 
 
